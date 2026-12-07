@@ -108,6 +108,8 @@ public static class SettingsCodec
             TranslationEndpoint = ReadString(root, "translationEndpoint") ?? defaults.TranslationEndpoint,
             TranslationModel = ReadString(root, "translationModel") ?? defaults.TranslationModel,
             OcrHotKey = DecodeHotKey(root["ocrHotKey"] as JsonObject) ?? defaults.OcrHotKey,
+            QuickPasteHotKey = DecodeHotKey(root["quickPasteHotKey"] as JsonObject) ?? defaults.QuickPasteHotKey,
+            QuickPasteWindowMilliseconds = (int?)root["quickPasteWindowMilliseconds"] ?? defaults.QuickPasteWindowMilliseconds,
             CollageHotKey = DecodeHotKey(root["collageHotKey"] as JsonObject) ?? defaults.CollageHotKey,
             TodoHotKey = DecodeHotKey(root["todoHotKey"] as JsonObject) ?? defaults.TodoHotKey,
             PinHotKey = DecodeHotKey(root["pinHotKey"] as JsonObject) ?? defaults.PinHotKey,
@@ -191,6 +193,8 @@ public static class SettingsCodec
         root["translationEndpoint"] = settings.TranslationEndpoint;
         root["translationModel"] = settings.TranslationModel;
         root["ocrHotKey"] = EncodeHotKey(settings.OcrHotKey);
+        root["quickPasteHotKey"] = EncodeHotKey(settings.QuickPasteHotKey);
+        root["quickPasteWindowMilliseconds"] = settings.QuickPasteWindowMilliseconds;
         root["collageHotKey"] = EncodeHotKey(settings.CollageHotKey);
         root["todoHotKey"] = EncodeHotKey(settings.TodoHotKey);
         root["pinHotKey"] = EncodeHotKey(settings.PinHotKey);

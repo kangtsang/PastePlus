@@ -152,6 +152,15 @@ public sealed record AppSettings
     public string TranslationEndpoint { get; init; } = "https://api.openai.com/v1/chat/completions";
     public string TranslationModel { get; init; } = "gpt-4.1-mini";
     public HotKey OcrHotKey { get; init; } = new(0x4F, HotKey.ModControl | HotKey.ModAlt);
+    /// <summary>
+    /// 快速粘贴：按一次呼出历史并选中最新一条，连按切换到下一条，全部松开后立即粘贴。
+    /// </summary>
+    public HotKey QuickPasteHotKey { get; init; } = HotKey.QuickPasteDefault;
+    /// <summary>
+    /// 快速粘贴：全部按键松开后等多久再粘贴。这段窗口里再按一次就取消这次粘贴、改选中下一条，
+    /// 所以「松手立即粘贴」和「连按切换」靠它区分；窗口越短越跟手，越长越容易连按成功。
+    /// </summary>
+    public int QuickPasteWindowMilliseconds { get; init; } = 250;
     public HotKey CollageHotKey { get; init; } = new(0x50, HotKey.ModControl | HotKey.ModAlt);
     public HotKey TodoHotKey { get; init; } = new(0x54, HotKey.ModControl | HotKey.ModAlt);
     /// <summary>待办面板贴在屏幕右侧（默认）还是左侧（mac todoPanelPlacement）。</summary>

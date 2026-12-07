@@ -38,6 +38,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
     private const int CollageHotKeyId = 4;
     private const int TodoHotKeyId = 5;
     private const int PinClickThroughHotKeyId = 6;
+    private const int QuickPasteHotKeyId = 7;
     private const int QuickActionHotKeyBaseId = 100;
     private const int QuickPresetHotKeyBaseId = 10000;
     private static readonly TimeSpan LastHistoryTabSaveDelay = TimeSpan.FromMilliseconds(750);
@@ -76,6 +77,12 @@ public sealed partial class App : Application, IXamlMetadataProvider
     private HistoryWindow _historyWindow = null!;
     private TrayWindow _trayWindow = null!;
     private PasteTarget _pasteTarget = null!;
+    /// <summary>快速粘贴的按键节奏：第几下按、是否已经松开、该选第几条。</summary>
+    private readonly QuickPasteSession _quickPaste = new();
+    /// <summary>快速粘贴：等组合键全部松开（RegisterHotKey 只报按下）。</summary>
+    private HotKeyReleaseMonitor _quickPasteRelease = null!;
+    /// <summary>快速粘贴：松开后等判定窗口走完再粘贴。</summary>
+    private DispatcherQueueTimer? _quickPasteTimer;
     private SettingsWindow? _settingsWindow;
     private UpdateService? _updates;
     private DispatcherQueueTimer? _maintenanceTimer;
@@ -179,6 +186,11 @@ public sealed partial class App : Application, IXamlMetadataProvider
         CreateHistoryWindow();
 
         _hotKeys = Track(new HotKeyManager(messageWindow));
+        _quickPasteRelease = Track(new HotKeyReleaseMonitor());
+        _quickPasteRelease.Released += HandleQuickPasteReleased;
+        _quickPasteTimer = _dispatcher.CreateTimer();
+        _quickPasteTimer.IsRepeating = false;
+        _quickPasteTimer.Tick += (_, _) => CommitQuickPaste();
         _hotKeys.Pressed += async (_, id) =>
         {
             try
@@ -188,6 +200,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
                 else if (id == OcrHotKeyId) await BeginScreenshotAsync(ocr: true);
                 else if (id == CollageHotKeyId) OpenCollage();
                 else if (id == TodoHotKeyId) HandleTodoHotKey();
+                else if (id == QuickPasteHotKeyId) HandleQuickPasteHotKey();
                 else if (id == PinClickThroughHotKeyId) TogglePinClickThroughFromHotKey();
                 else if (id is >= QuickActionHotKeyBaseId and < QuickPresetHotKeyBaseId && id - QuickActionHotKeyBaseId < _settings.Current.QuickActions.Count)
                     await RunQuickActionAsync(_settings.Current.QuickActions[id - QuickActionHotKeyBaseId]);
@@ -302,6 +315,62 @@ public sealed partial class App : Application, IXamlMetadataProvider
             _trayWindow.Hide();
             _historyWindow.Toggle();
         }
+    }
+
+    /// <summary>
+    /// 快速粘贴：按一次呼出历史并选中最新一条，判定窗口内连按就往后切换，全部松开后立即粘贴。
+    /// </summary>
+    private void HandleQuickPasteHotKey()
+    {
+        var hotKey = _settings.Current.QuickPasteHotKey;
+        if (!hotKey.IsAssigned) return;
+        _quickPasteTimer?.Stop();
+        // 每一下都重新起跟踪：上一轮松开时钩子已经置位，不重置就再也收不到下一次的松开。
+        _quickPasteRelease.Arm(hotKey);
+        if (_quickPaste.Press() == QuickPasteStep.Start)
+        {
+            Log.Info($"快速粘贴：按下 {hotKey}");
+            _historyWindow.ShowQuickPaste(_quickPaste.Index);
+        }
+        else
+        {
+            _historyWindow.SelectQuickPaste(_quickPaste.Index);
+        }
+    }
+
+    /// <summary>钩子回调里不做界面操作，整件事都放回界面线程。</summary>
+    private void HandleQuickPasteReleased()
+    {
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (!_quickPaste.Release()) return;
+            // 松开后才开始判定窗口：这段时间里再按一次就算连按，取消本次粘贴。
+            var window = Math.Clamp(_settings.Current.QuickPasteWindowMilliseconds, 50, 2000);
+            _quickPasteTimer!.Interval = TimeSpan.FromMilliseconds(window);
+            _quickPasteTimer.Start();
+        });
+    }
+
+    private void CommitQuickPaste()
+    {
+        _quickPasteTimer?.Stop();
+        if (!_quickPaste.IsActive) return;
+        _quickPasteRelease.Disarm();
+        _quickPaste.Commit();
+        if (!_historyWindow.IsPanelVisible)
+        {
+            _historyWindow.CancelQuickPaste();
+            return;
+        }
+        _ = _historyWindow.PasteQuickPasteAsync();
+    }
+
+    private void CancelQuickPaste()
+    {
+        _quickPasteTimer?.Stop();
+        _quickPaste.Cancel();
+        _quickPasteRelease?.Disarm();
+        _historyWindow?.CancelQuickPaste();
     }
 
     /// <summary>启动、重复启动和托盘菜单“打开历史”：按当前形态打开历史面板。</summary>
@@ -423,6 +492,16 @@ public sealed partial class App : Application, IXamlMetadataProvider
         {
             if (!_hotKeys.Register(OcrHotKeyId, settings.OcrHotKey))
                 _notifier.Show(L("快捷键冲突", "Shortcut Conflict"), L($"{settings.OcrHotKey} 已被占用，请在设置中更换 OCR 快捷键。", $"{settings.OcrHotKey} is already in use. Change the OCR shortcut in Settings."));
+        }
+        if (previous is null || settings.QuickPasteHotKey != previous.QuickPasteHotKey)
+        {
+            // 换快捷键时放弃进行中的会话，免得之后松开按键粘出旧的选择。
+            CancelQuickPaste();
+            if (!_hotKeys.Register(QuickPasteHotKeyId, settings.QuickPasteHotKey))
+            {
+                Log.Info($"快速粘贴快捷键 {settings.QuickPasteHotKey} 注册失败（被其他程序占用）");
+                _notifier.Show(L("快捷键冲突", "Shortcut Conflict"), L($"{settings.QuickPasteHotKey} 已被其他程序占用，请在设置中更换快速粘贴快捷键。", $"{settings.QuickPasteHotKey} is already in use by another app. Change the quick paste shortcut in Settings."));
+            }
         }
         if (previous is null || settings.CollageHotKey != previous.CollageHotKey)
         {

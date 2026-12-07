@@ -1,6 +1,6 @@
 namespace PastePlus.Core.Settings;
 
-public enum HotKeySlotKind { History, Todo, Collage, Screenshot, Ocr, PinClickThroughToggle, Pin, Copy, PreviousRegion, NextRegion, QuickAction, Favorite, ScreenshotQuickPreset }
+public enum HotKeySlotKind { History, Todo, Collage, Screenshot, Ocr, QuickPaste, PinClickThroughToggle, Pin, Copy, PreviousRegion, NextRegion, QuickAction, Favorite, ScreenshotQuickPreset }
 
 /// <summary>一个快捷键位置（mac HotKeySlot）；快速操作与快速截图预设按规则 ID 区分。</summary>
 public readonly record struct HotKeySlot(HotKeySlotKind Kind, Guid QuickAction = default)
@@ -10,6 +10,7 @@ public readonly record struct HotKeySlot(HotKeySlotKind Kind, Guid QuickAction =
     public static readonly HotKeySlot Collage = new(HotKeySlotKind.Collage);
     public static readonly HotKeySlot Screenshot = new(HotKeySlotKind.Screenshot);
     public static readonly HotKeySlot Ocr = new(HotKeySlotKind.Ocr);
+    public static readonly HotKeySlot QuickPaste = new(HotKeySlotKind.QuickPaste);
     public static readonly HotKeySlot PinClickThroughToggle = new(HotKeySlotKind.PinClickThroughToggle);
     public static readonly HotKeySlot Pin = new(HotKeySlotKind.Pin);
     public static readonly HotKeySlot Copy = new(HotKeySlotKind.Copy);
@@ -27,6 +28,7 @@ public readonly record struct HotKeySlot(HotKeySlotKind Kind, Guid QuickAction =
         HotKeySlotKind.Collage => L("拼图", "Collage"),
         HotKeySlotKind.Screenshot => L("截图", "Screenshot"),
         HotKeySlotKind.Ocr => L("识别文字", "OCR"),
+        HotKeySlotKind.QuickPaste => L("快速粘贴", "Quick Paste"),
         HotKeySlotKind.PinClickThroughToggle => L("切换贴图穿透", "Toggle Pin Click-Through"),
         HotKeySlotKind.Pin => L("钉到屏幕", "Pin"),
         HotKeySlotKind.Copy => L("复制", "Copy"),
@@ -49,6 +51,7 @@ public static class HotKeyAssignment
 {
     public static IEnumerable<HotKeySlot> Slots(AppSettings settings) =>
         [HotKeySlot.Screenshot, HotKeySlot.Ocr, HotKeySlot.History, HotKeySlot.Todo, HotKeySlot.Collage,
+         HotKeySlot.QuickPaste,
          HotKeySlot.Pin, HotKeySlot.Copy, HotKeySlot.PreviousRegion, HotKeySlot.NextRegion,
          .. settings.QuickActions.Select(binding => new HotKeySlot(HotKeySlotKind.QuickAction, binding.Id)),
          .. settings.ScreenshotQuickPresets.Select(preset => new HotKeySlot(HotKeySlotKind.ScreenshotQuickPreset, preset.Id)),
@@ -61,6 +64,7 @@ public static class HotKeyAssignment
         HotKeySlotKind.Collage => settings.CollageHotKey,
         HotKeySlotKind.Screenshot => settings.ScreenshotHotKey,
         HotKeySlotKind.Ocr => settings.OcrHotKey,
+        HotKeySlotKind.QuickPaste => settings.QuickPasteHotKey,
         HotKeySlotKind.PinClickThroughToggle => settings.PinClickThroughToggleHotKey,
         HotKeySlotKind.Pin => settings.PinHotKey,
         HotKeySlotKind.Copy => settings.CopyHotKey,
@@ -78,6 +82,7 @@ public static class HotKeyAssignment
         HotKeySlotKind.Collage => settings with { CollageHotKey = hotKey },
         HotKeySlotKind.Screenshot => settings with { ScreenshotHotKey = hotKey },
         HotKeySlotKind.Ocr => settings with { OcrHotKey = hotKey },
+        HotKeySlotKind.QuickPaste => settings with { QuickPasteHotKey = hotKey },
         HotKeySlotKind.PinClickThroughToggle => settings with { PinClickThroughToggleHotKey = hotKey },
         HotKeySlotKind.Pin => settings with { PinHotKey = hotKey },
         HotKeySlotKind.Copy => settings with { CopyHotKey = hotKey },

@@ -92,6 +92,9 @@ public sealed partial class HistoryWindow : Window
     private Border? _banner;
     private HistoryTab _selectedTab;
     private int _selected = -1;
+    /// <summary>快速粘贴进行中：按下次数决定选中第几条（0 = 最新），连按只改序号不重新加载。</summary>
+    private bool _quickPasteActive;
+    private int _quickPasteIndex;
     private bool _hasMore;
     private bool _loadingMore;
     private WindowHandle _target;
@@ -284,7 +287,8 @@ public sealed partial class HistoryWindow : Window
         if (AppWindow.IsVisible)
         {
             Reload(keepSelection: true);
-            FocusInput();
+            if (_quickPasteActive) FocusCards();
+            else FocusInput();
         }
     }
 
@@ -297,7 +301,8 @@ public sealed partial class HistoryWindow : Window
         if (AppWindow.IsVisible)
         {
             Reload(keepSelection: true);
-            FocusInput();
+            if (_quickPasteActive) FocusCards();
+            else FocusInput();
         }
     }
 
@@ -306,6 +311,51 @@ public sealed partial class HistoryWindow : Window
         // 正在滑出时再按快捷键，视为重新呼出。
         if (AppWindow.IsVisible && !_hiding) Hide();
         else Show();
+    }
+
+    /// <summary>
+    /// 快速粘贴：呼出面板并选中第 <paramref name="index"/> 条（0 = 最新一条）。
+    /// 列表还在异步加载时先记下序号，加载完成后再选。
+    /// </summary>
+    public void ShowQuickPaste(int index)
+    {
+        _quickPasteActive = true;
+        _quickPasteIndex = index;
+        if (AppWindow.IsVisible && !_hiding)
+        {
+            FocusCards();
+            ApplyQuickPasteSelection();
+            return;
+        }
+        Show();
+    }
+
+    /// <summary>快速粘贴：连按切换，改选第 <paramref name="index"/> 条。</summary>
+    public void SelectQuickPaste(int index)
+    {
+        if (!_quickPasteActive) return;
+        _quickPasteIndex = index;
+        ApplyQuickPasteSelection();
+    }
+
+    /// <summary>快速粘贴：粘贴当前选中项并结束本次会话。</summary>
+    public async Task PasteQuickPasteAsync()
+    {
+        _quickPasteActive = false;
+        await PasteSelectedAsync();
+    }
+
+    /// <summary>放弃本次快速粘贴（面板被关掉、快捷键改变等）。</summary>
+    public void CancelQuickPaste()
+    {
+        _quickPasteActive = false;
+        _quickPasteIndex = 0;
+    }
+
+    private void ApplyQuickPasteSelection()
+    {
+        if (!_quickPasteActive || _items.Count == 0) return;
+        Select(Math.Clamp(_quickPasteIndex, 0, _items.Count - 1), animate: false);
     }
 
     public void Show(HistoryTab? targetTab = null)
@@ -352,7 +402,9 @@ public sealed partial class HistoryWindow : Window
             BeginPresentation();
             Log.Info($"晾衣架显示：{WindowHelper.DescribeStyle(Hwnd)}");
         }
-        FocusInput();
+        // 快速粘贴：焦点留在卡片区，不要把光标送进搜索框（会误触输入，也挡住方向键）。
+        if (_quickPasteActive) FocusCards();
+        else FocusInput();
         var keepView = _clothesline && !switchedTab;
         Reload(keepSelection: keepView, preserveScroll: keepView);
         if (!wasVisible)
@@ -404,6 +456,7 @@ public sealed partial class HistoryWindow : Window
             Select(0, animate: false);
             _scroller.ChangeView(0, null, null, disableAnimation: true);
         }
+        if (_quickPasteActive) ApplyQuickPasteSelection();
     }
 
     private void ScheduleRestoreScrollOffset(double offset, int generation)
@@ -430,6 +483,8 @@ public sealed partial class HistoryWindow : Window
     public void Hide()
     {
         if (!AppWindow.IsVisible || _hiding) return;
+        // 面板被关掉就不再算一次快速粘贴，避免之后松开按键时粘出旧的选择。
+        _quickPasteActive = false;
         _pendingReload = false;
         _pendingKeepSelection = false;
         _pendingPreserveScroll = false;
@@ -504,6 +559,9 @@ public sealed partial class HistoryWindow : Window
         if (_clothesline) _scroller.Focus(FocusState.Programmatic);
         else _search.Focus(FocusState.Programmatic);
     }
+
+    /// <summary>把焦点放在卡片区：快速粘贴时不能进搜索框，否则光标会停在搜索框里。</summary>
+    private void FocusCards() => _scroller.Focus(FocusState.Programmatic);
 
     // ───────────── 界面 ─────────────
 
@@ -740,6 +798,9 @@ public sealed partial class HistoryWindow : Window
             HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
             VerticalScrollMode = ScrollMode.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            // 快速粘贴时焦点落在这里（而不是搜索框）；不给焦点框，免得面板上多一圈描边。
+            IsTabStop = true,
+            UseSystemFocusVisuals = false,
         };
         _scroller.ViewChanged += (_, _) => LoadMoreIfNeeded();
         ScrollHorizontallyWithWheel(_scroller);
@@ -1019,6 +1080,8 @@ public sealed partial class HistoryWindow : Window
                 _body.Children.Insert(1, _empty);
             }
             var index = previous is null ? 0 : _items.FindIndex(c => c.Id == previous);
+            // 快速粘贴：连按的序号优先于「保留上次选中」。
+            if (_quickPasteActive && _items.Count > 0) index = Math.Clamp(_quickPasteIndex, 0, _items.Count - 1);
             Select(Math.Max(0, index), animate: false, bringIntoView: !preserveScroll || index < 0);
             if (!preserveScroll)
             {

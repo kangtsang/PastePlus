@@ -13,6 +13,7 @@
 - 「发送反馈」不能像 mac 用 Mail 自动附带日志：mailto 不支持附件，改为同时打开日志文件夹，由用户拖入。
 - 托盘面板 360×440，比 mac 菜单栏面板宽；左右键在文本 / 收藏 / 待办 / 二维码标签里仍切换标签（Windows 已有习惯），图片网格里移动选择。
 - 钉图反馈提示：mac 在钉图窗口内显示轻量自动消失 HUD 胶囊，Windows 沿用系统通知（`Notifier`），同时钉图菜单额外保留与 Windows 历史卡片一致的「加入拼图」入口，且新建收藏夹浮层通过临时放开 `SetWindowRgn` 客户区并包一层纯色半透明底板显示（不在 `TransparentBackdrop` 上使用 `RoundedShadow`）。
+- 快速粘贴快捷键（连按切换 + 松手即粘贴）是 Windows 独有功能，mac 没有对应实现，因此不参与对齐测试；行为与默认值以 `QuickPasteSession` 和 `quickPasteWindowMilliseconds` 为准。
 - 晾衣架重开与收藏夹拖拽：重新呼出晾衣架且搜索框非空时，Windows 会自动展开悬浮工具条（因 Windows 收起胶囊不含搜索框，与 `CanCollapseToolbar` 一致，区别于 macOS 始终展示 `PanelSearchField`）；从晾衣架收藏夹弹窗（`FolderGridWindow`）拖出卡片时，弹窗通过 `WS_EX_LAYERED | WS_EX_TRANSPARENT`（`LWA_ALPHA = 64`）变淡并点击穿透。
 
 
@@ -60,7 +61,7 @@
     - `RecordingPreferences.Duration` 与 `durationSeconds` 默认值由 `5` 调整为 `30`；MP4 允许 `0`（不限时长、手动停止），GIF 始终保持有界（`0` 自动回落 `30` 且界面禁用不限选项）；`ScreenRecorder` 支持 `double? MaxDuration` 与每 ~2 秒检查临时/输出卷可用空间（低于 500 MB 自动安全停止保存并通知）；`RecordingWindow` 在不限时长下隐藏进度环、仅显示已录计时；录屏面板与「设置 › 录屏」补齐不限时长与每分钟占用估算。
     - **验证状态**：macOS 上 `bash windows/scripts/check-on-mac.sh` 通过（`PastePlus.Tests` 401/401，`PastePlus.Windows.sln` + `PastePlus.MediaChecks` 0 错误、0 代码告警）；Windows x64 打包与实机编码/录屏交互验收待完成。
 13. **设置窗口重设计、渐进式折叠与新手/版本引导（已合并 `main` 并发布 `windows-v0.15.2` / build 29）**：
-    - 窗口默认尺寸调整为 `760 × 560`（保留 `PreferredMinimumWidth = 660 * scale`、`PreferredMinimumHeight = 420 * scale` 以兼容 CI `theme-switch-regression.ps1` 的 `MoveWindow 680×440`）；侧栏改为 3 组 7 分区（「偏好」：通用、外观、快捷键；「功能」：历史与存储、截图、录屏；「系统」：诊断），独立「快速操作」并入「快捷键 › 高级设置」，页脚补充 `使用指南 ↗` 与 `更新日志 ↗`，并保留 `theme`/`主题`/`appearance`/`外观` 与 `quick-actions`/`快速操作` 路由兼容（后者自动展开高级设置）。
+    - 窗口默认尺寸调整为 `760 × 560`（**已由下文第 15 项改为 `937 × 768`**；保留 `PreferredMinimumWidth = 660 * scale`、`PreferredMinimumHeight = 420 * scale` 以兼容 CI `theme-switch-regression.ps1` 的 `MoveWindow 680×440`）；侧栏改为 3 组 7 分区（「偏好」：通用、外观、快捷键；「功能」：历史与存储、截图、录屏；「系统」：诊断），独立「快速操作」并入「快捷键 › 高级设置」，页脚补充 `使用指南 ↗` 与 `更新日志 ↗`，并保留 `theme`/`主题`/`appearance`/`外观` 与 `quick-actions`/`快速操作` 路由兼容（后者自动展开高级设置）。
     - 新增跨平台 `SettingsGuidance` 与 `FeatureBadgeCatalog`（`history_tabs` / `image_export_format` / `recording_unlimited_mp4`），以 JSON 键 `settingsGuidance` 持久化（`schemaVersion = 1` 不变）；启动时在 `App.cs` 调用 `SettingsService.ReconcileGuidanceOnLaunch` 区分全新安装（显示快速上手卡片、抑制更新横幅与所有 NEW 红点）与老用户升级（跳过快速上手、激活对应版本 NEW 红点与单行更新微横幅），并实现“看过即消”自动清理侧栏 6pt 强调圆点与行内 NEW 徽章。
     - 新增 `SettingsWindow.Guidance.cs`，为通用、历史与存储、截图、录屏、快捷键接入统一可折叠「高级设置」抽屉（含 `含新功能 · NEW` / `已自定义 X 项` 状态胶囊）、快速上手卡片、更新微横幅与行内引导链接（包含 80% 磁盘占用提示、跟随光标隐藏面板位置、晾衣架提示、关闭自动运镜隐藏参数、快捷键页移除重复待办开关并改为深链跳转）。
     - **验证状态**：macOS 上 `bash windows/scripts/check-on-mac.sh` 通过（`PastePlus.Tests` 409/409，`PastePlus.Windows.sln` + `PastePlus.MediaChecks` 0 错误、0 代码告警）；Windows x64 打包与实机交互验收（快速上手、微横幅、各页高级抽屉展开与深链滚动）待完成。
@@ -70,6 +71,15 @@
     - **M3**：`DisplayColorInfo` + `HdrScreenCapture` + `HdrToneMapper` 支持 HDR 显示器原生高位深抓屏与感知膝点色调映射（SDR 零额外开销）；`MultiMonitorRegion` + `MultiMonitorCaptureSession` 支持跨多屏混合 DPI 连续框选与拼接导出（复用 `CaptureHost` 池）。
     - **M4**：`PinWindow` + `PinBoardManager` + `PinPersistence` 支持 `Alt+滚轮`/快捷键/右键透明度、`WS_EX_TRANSPARENT` 鼠标穿透（默认 `Ctrl+Alt+Shift+P` 全局切换 + 托盘恢复，重启重置穿透态）、`imageMode` 原地矢量再编辑及 `Pins\manifest.json` 异步持久化与重启恢复。
     - **验证状态**：macOS 上 `bash windows/scripts/check-on-mac.sh` 通过（`PastePlus.Tests` 443/443，`PastePlus.Windows.sln` + `PastePlus.MediaChecks` 0 错误、0 代码告警）；Windows x64 实机 HDR/跨屏/穿透渲染待 CI 打包后实测验收。
+
+15. **快速粘贴快捷键：连按切换 + 松手即粘贴（Windows 独有，mac 没有对应功能）**：
+    - 新增全局快捷键位「快速粘贴」（`HotKeySlotKind.QuickPaste`，默认 **Ctrl+Alt+X**，与其它默认键位不重复）：按一次呼出历史面板并选中最新一条，判定窗口内再按一次就切换到下一条，所有按键全部松开后立即粘贴。
+    - **「松手立即粘贴」和「连按切换」在物理上冲突**：连按是「按下-松开-再按下」，第一次松开若立刻粘贴，第二下就没有切换机会。因此松开后先进判定窗口，窗口内再按一次即取消本次粘贴、序号加一；窗口走完才真正粘贴。窗口长度是设置项 `quickPasteWindowMilliseconds`（默认 250 ms，设置 › 快捷键里可选 150 / 250 / 350 / 500 毫秒）。
+    - 节奏判定抽成 `Core.Presentation.QuickPasteSession`（不依赖 Windows，可单测）；`RegisterHotKey` 只报按下、拿不到松开，故新增 `Native.Input.HotKeyReleaseMonitor`（`WH_KEYBOARD_LL`）跟踪：装钩子时用 `GetAsyncKeyState` 记下左右具体是哪几个修饰键，只有它们全部抬起才算松开（只看通用 VK 会在松开单侧时误判）。
+    - 视图侧 `HistoryWindow` 增加 `ShowQuickPaste` / `SelectQuickPaste` / `PasteQuickPasteAsync` / `CancelQuickPaste`：列表异步加载时先记序号、加载完再选，面板收起即作废本次会话。
+    - **呼出时焦点落在卡片区，不进搜索框**：`OnPreviewKeyDown` 用 `typing = modifiers == 0 && _search.FocusState != Unfocused` 判断，搜索框一旦有焦点，方向键 / 回车 / 单键快捷键都会被当成输入法行为吃掉，连按时还会被误判成在搜索框里打字。因此快速粘贴走 `FocusCards()`（卡片区 `ScrollViewer` 设 `IsTabStop = true`、`UseSystemFocusVisuals = false`），`Show` / `ApplyTheme` / `ApplyLanguage` 三处都按 `_quickPasteActive` 分支，普通呼出仍然是原来的「焦点进搜索框直接打字」。
+    - **验证状态**：`dotnet test` 定向用例 10 个通过；x64 打包与实机连按 / 松手粘贴待验收（运行时手感、判定窗口是否合适需实机确认）。
+    - 顺带按用户要求把**设置窗口默认尺寸**从 `760 × 560` 调整为 `937 × 768`（本机 100% 缩放，与用户给的截图逐像素一致）；`PreferredMinimumWidth/Height` 仍保留 660/420，CI 的 `MoveWindow 680×440` 不受影响。
 
 界面规格（字号、间距、圆角、配色、动效、交互、文案和取舍原则）整理在 [DESIGN.md](DESIGN.md)，数值来自 mac Swift 源码；
 两者不一致时以 mac 源码为准并修正 DESIGN.md。文末有 Swift ↔ C# 文件对照。

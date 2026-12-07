@@ -69,6 +69,16 @@ public sealed partial class SettingsWindow
         page.Children.Add(Footnote(footnote));
     }
 
+    /// <summary>快速粘贴的连按判定窗口；不在预设里的旧值按默认 250 ms 显示。</summary>
+    private Button QuickPasteWindowChoice()
+    {
+        int[] options = [150, 250, 350, 500];
+        var index = Array.IndexOf(options, _settings.Current.QuickPasteWindowMilliseconds);
+        if (index < 0) index = Array.IndexOf(options, 250);
+        return Choice(options.Select(ms => L($"{ms} 毫秒", $"{ms} ms")).ToArray(), index,
+            selected => _settings.Update(settings => settings with { QuickPasteWindowMilliseconds = options[selected] }));
+    }
+
     /// <summary>复用操作按钮和系统菜单选择较多的互斥选项。</summary>
     private Button Choice(string[] titles, int selected, Action<int> changed)
     {
