@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using PastePlus.App.Services;
 using PastePlus.Core.Diagnostics;
 using PastePlus.Core.Models;
 using PastePlus.Core.Presentation;
@@ -953,7 +954,7 @@ internal sealed class PinWindow : Window
         try
         {
             var png = await EnsurePngAsync();
-            var recognized = (await PixelImages.RecognizeAsync(png)).Trim();
+            var recognized = (await OcrService.RecognizeAsync(png)).Trim();
             if (recognized.Length == 0)
             {
                 _services.Notice(L("未识别到文字。", "No text recognized."));

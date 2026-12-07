@@ -62,6 +62,8 @@ public static class SettingsCodec
             },
             ExportDirectoryPath = ReadString(root, "exportDirectoryPath")?.Trim() ?? "",
             ImageExportFormat = DecodeImageExportFormat(ReadString(root, "imageExportFormat")),
+            OcrEnginePreference = DecodeOcrEngine(ReadString(root, "ocrEngine")),
+            OcrModelVariant = DecodeOcrModelVariant(ReadString(root, "ocrModelVariant")),
             CollageLayout = Math.Clamp(ReadInt(root, "windowsCollageLayout") ?? 7, 0, 9), CollageAspect = Math.Clamp(ReadInt(root, "windowsCollageAspect") ?? 0, 0, 4),
             CollageScale = Math.Clamp(ReadInt(root, "windowsCollageScale") ?? 1, 1, 3), CollageGap = Math.Clamp(ReadInt(root, "windowsCollageGap") ?? 0, 0, 120),
             CollageRadius = Math.Clamp(ReadInt(root, "windowsCollageRadius") ?? 0, 0, 200), CollagePadding = Math.Clamp(ReadInt(root, "windowsCollagePadding") ?? 0, 0, 120), CollageBackground = Math.Clamp(ReadInt(root, "windowsCollageBackground") ?? 0, 0, 2),
@@ -151,6 +153,8 @@ public static class SettingsCodec
         if (root["screenRecordSettings"] is not JsonObject) root["screenRecordSettings"] = recording;
         root["exportDirectoryPath"] = settings.ExportDirectoryPath.Trim();
         root["imageExportFormat"] = EncodeImageExportFormat(settings.ImageExportFormat);
+        root["ocrEngine"] = EncodeOcrEngine(settings.OcrEnginePreference);
+        root["ocrModelVariant"] = EncodeOcrModelVariant(settings.OcrModelVariant);
         root["windowsCollageLayout"] = settings.CollageLayout; root["windowsCollageAspect"] = settings.CollageAspect; root["windowsCollageScale"] = settings.CollageScale;
         root["windowsCollageGap"] = settings.CollageGap; root["windowsCollageRadius"] = settings.CollageRadius; root["windowsCollagePadding"] = settings.CollagePadding; root["windowsCollageBackground"] = settings.CollageBackground;
         root["windowsCollageBorder"] = settings.CollageBorder; root["windowsCollageCanvasRadius"] = settings.CollageCanvasRadius;
@@ -583,6 +587,33 @@ public static class SettingsCodec
             "png" => ImageExportFormat.Png,
             _ => ImageExportFormat.Png,
         };
+
+    /// <summary>离线 OCR 引擎：认 "ppocrv6"（含 "pp-ocrv6" / "ppocr6" 写法），其余一律回系统 OCR。</summary>
+    private static OcrEngineKind DecodeOcrEngine(string? value) =>
+        value?.Trim().ToLowerInvariant().Replace("-", "") switch
+        {
+            "ppocrv6" or "ppocr6" or "ppocr" => OcrEngineKind.PpOcrV6,
+            _ => OcrEngineKind.System,
+        };
+
+    private static string EncodeOcrEngine(OcrEngineKind kind) =>
+        kind == OcrEngineKind.PpOcrV6 ? "ppocrv6" : "system";
+
+    /// <summary>档位认「轻量 / 标准 / 高精度」，未知取值回落标准档（默认档，体积与精度折中）。</summary>
+    private static OcrModelVariant DecodeOcrModelVariant(string? value) =>
+        value?.Trim().ToLowerInvariant() switch
+        {
+            "tiny" => OcrModelVariant.Tiny,
+            "medium" => OcrModelVariant.Medium,
+            _ => OcrModelVariant.Small,
+        };
+
+    private static string EncodeOcrModelVariant(OcrModelVariant variant) => variant switch
+    {
+        OcrModelVariant.Medium => "medium",
+        OcrModelVariant.Tiny => "tiny",
+        _ => "small",
+    };
 
     private static string EncodeImageExportFormat(ImageExportFormat format) => format switch
     {

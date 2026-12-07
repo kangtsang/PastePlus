@@ -1,5 +1,6 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using PastePlus.App.Services;
 using PastePlus.Core.Diagnostics;
 using PastePlus.Core.Presentation;
 using PastePlus.Core.Records;
@@ -281,7 +282,7 @@ internal sealed class MultiMonitorCaptureSession
         var basePng = await unifiedFrame.PngAsync(new CaptureRegion(0, 0, unifiedFrame.Width, unifiedFrame.Height)).ConfigureAwait(false);
         if (action == ScreenshotPostSelectionAction.Ocr)
         {
-            var recognized = (await PixelImages.RecognizeAsync(basePng).ConfigureAwait(false)).Trim();
+            var recognized = (await OcrService.RecognizeAsync(basePng).ConfigureAwait(false)).Trim();
             if (recognized.Length == 0)
             {
                 _notice(L("未识别到文字。", "No text recognized."));

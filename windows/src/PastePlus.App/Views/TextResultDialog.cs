@@ -27,7 +27,9 @@ internal static class TextResultDialog
         try
         {
             var panel = new StackPanel { Spacing = 8 };
-            var editor = new TextBox { Text = text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 240, MinWidth = 380 };
+            // AcceptsReturn 必须比 Text 先设：单行模式下给 Text 赋带换行的文本，第一个换行之后的内容会丢，
+            // 之后再把 AcceptsReturn 打开也补不回来（表现就是「识别出 9 行，对话框只有第一行」）。
+            var editor = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 240, MinWidth = 380, Text = text };
             var endpoint = new TextBox { Header = L("翻译 API 地址（OpenAI 兼容，HTTPS）", "Translation API Endpoint (OpenAI-compatible, HTTPS)"), Text = settings.Current.TranslationEndpoint };
             var model = new TextBox { Header = L("模型", "Model"), Text = settings.Current.TranslationModel };
             var key = new PasswordBox { Header = L("API Key（仅保存在 Windows 凭据库）", "API Key (stored only in Windows Credential Manager)") };

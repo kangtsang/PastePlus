@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
+using PastePlus.App.Services;
 using PastePlus.Core.Diagnostics;
 using PastePlus.Core.Presentation;
 using PastePlus.Core.Records;
@@ -293,7 +294,7 @@ internal sealed partial class ScreenshotWindow
 
             if (action == ScreenshotPostSelectionAction.Ocr)
             {
-                var recognized = (await Task.Run(() => PixelImages.RecognizeAsync(basePng))).Trim();
+                var recognized = (await Task.Run(() => OcrService.RecognizeAsync(basePng))).Trim();
                 if (recognized.Length == 0)
                 {
                     notice(L("未识别到文字。", "No text recognized."));
@@ -363,7 +364,9 @@ internal sealed partial class ScreenshotWindow
         {
             var png = await _frame.PngAsync(_region);
             if (_closing) return;
-            var text = await PixelImages.RecognizeAsync(png);
+            var text = await OcrService.RecognizeAsync(png);
+            // 排查用：截图区域与识别结果的行数不对时，一眼能看出是裁小了还是 OCR 只出了一行。
+            Log.Info($"识别文字：裁剪 {_region.Width}×{_region.Height}，得到 {text.Length} 字符 / {text.Split('\n').Length} 行");
             if (_closing || _root.XamlRoot is not { } xamlRoot) return;
             await TextResultDialog.ShowAsync(xamlRoot, Win32Interop.GetWindowFromWindowId(Host.AppWindow.Id), text, _settings, _copyText);
         }

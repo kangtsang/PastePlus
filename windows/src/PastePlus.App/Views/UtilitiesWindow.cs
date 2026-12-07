@@ -473,7 +473,8 @@ internal sealed class UtilitiesWindow : Window
         heading.Children.Add(Label(existing ? L("编辑待办", "Edit Todo") : L("新建待办", "New Todo"), 15, _palette.TextPrimary, FontWeights.SemiBold));
         panel.Children.Add(heading);
         var title = new TextBox { PlaceholderText = L("标题", "Title"), Text = original?.Title ?? "" };
-        var detail = new TextBox { PlaceholderText = L("详情", "Notes"), Text = original?.Detail ?? "", AcceptsReturn = true, Height = 76, TextWrapping = TextWrapping.Wrap };
+        // AcceptsReturn 要先于 Text：单行模式下赋带换行的文本会把第一个换行之后的内容丢掉。
+        var detail = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 76, PlaceholderText = L("详情", "Notes"), Text = original?.Detail ?? "" };
         var category = new TextBox { PlaceholderText = L("分类路径", "Category"), Text = TodoRecord.DisplayCategory(original?.Category) };
         var linkBox = new TextBox { PlaceholderText = L("外部链接（可选）", "Link (optional)"), Text = original?.Link ?? "" };
         panel.Children.Add(title);

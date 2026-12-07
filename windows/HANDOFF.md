@@ -81,6 +81,16 @@
     - **验证状态**：`dotnet test` 定向用例 10 个通过；x64 打包与实机连按 / 松手粘贴待验收（运行时手感、判定窗口是否合适需实机确认）。
     - 顺带按用户要求把**设置窗口默认尺寸**从 `760 × 560` 调整为 `937 × 768`（本机 100% 缩放，与用户给的截图逐像素一致）；`PreferredMinimumWidth/Height` 仍保留 660/420，CI 的 `MoveWindow 680×440` 不受影响。
 
+16. **可选离线 OCR 模型（PP-OCRv6 轻量 / 标准 / 高精度）**：
+    - **默认仍是 Windows 自带 OCR**；离线 PP-OCRv6 属于安装后的可选下载，不随安装包分发，安装包体积不变。
+    - 档位提供**三档**：轻量（约 7 MB）、标准（约 31 MB，默认）、高精度（约 133 MB）。切换只改偏好，不会自动下载；三档各自独立目录与标记，互不覆盖。
+    - **注意一个容易误判的历史**：早期觉得「轻量档识别很差」其实是送图通道写错（BGRA 当 BGR）造成的，不是模型问题。修好通道后，用同一张 395×305 样图实测**轻量档**相似度 97.9%（62 ms），与官方绑定一致；2× 放大 98.5%（78 ms）。所以三档按体积/精度取舍即可，轻量档并不是"不能用"。
+    - `Core.Settings` 新增两个键：`ocrEngine`（`system` / `ppocrv6`）、`ocrModelVariant`（`tiny` / `small`），未知取值一律回落到系统 OCR + 轻量档。`Core.Storage.OcrPackLayout` 统一管安装位置与「装好没有」：运行时在 `<数据目录>\ocr\ocr-runtime\ppocr-v6\`（两档共用），模型在 `<数据目录>\ocr\ocr-models\ppocr-v6-tiny|ppocr-v6\`；两样都用「文件清单 + 标记文件（runtime.id / pack.id）」校验，半截下载不会显示成已安装，换档也不会出现 A 档模型配 B 档字典。
+    - `Native.Ocr.PpOcrEngine` 用 `NativeLibrary.Load` 按绝对路径加载 `lw_ppocr_c.dll`（上游 [lw.PPOCR.C](https://github.com/lxw112190/lw.PPOCR.C) v1.2.2，MIT），结构体逐字段对齐 `lw_infer.h`；引擎 create 一次常驻复用、识别串行化，释放时调 `lw_ocr_free` 真正归还内存（上游文档要求）。
+    - `App.Services.OcrService` 实现「偏好 vs 可用性」：选了离线但运行时/模型没装时**直接走系统 OCR**，不先失败一次；只有引擎自己起不来（文件损坏、初始化失败、推理报错）才回落系统 OCR，跑通但没认出字属于正常结论、不回落。`App.Services.OcrPackInstaller` 负责下载：先试 `gh-proxy.com` / `ghfast.top` / `ghproxy.net` 三个代理前缀，都失败才回落 GitHub 原始地址；解压到临时目录 → 补齐所需文件 → **最后**写标记。
+    - 设置 › 截图 新增「文字识别」分区：识别引擎（Windows 自带 / PP-OCRv6）、离线档位（轻量 / 标准）、当前档位模型的下载 / 删除（带百分比进度与 MB/s），并显示当前实际使用的引擎。**换引擎、换档位、下载完成、删除模型都就地重建这一分区**（不整页重建，保留滚动位置）——这些文字是构建页面时算好的，不重建就会出现「切了档位但「当前实际使用」还是旧的」。
+    - **验证状态**：`dotnet test` 定向用例 11 个通过；用真实运行时（16.3 MB）+ 真实轻量模型（6.9 MB）跑通端到端识别，确认 interop 结构与上游 DLL 一致（临时校验程序在 `.tools/ocrcheck`，不进仓库）；x64 打包、设置页下载流程与实机识别效果待验收。
+
 界面规格（字号、间距、圆角、配色、动效、交互、文案和取舍原则）整理在 [DESIGN.md](DESIGN.md)，数值来自 mac Swift 源码；
 两者不一致时以 mac 源码为准并修正 DESIGN.md。文末有 Swift ↔ C# 文件对照。
 
@@ -140,6 +150,19 @@
 | 录屏声音比画面早 / 晚几百毫秒 | 音频时间轴的起点要和画面时钟同一刻定下：打开声卡、编码器都要时间，起点早于画面时钟就会整段错位。`_audioOrigin` 在画面时钟启动时才设，之前到达的音频包丢掉 |
 | 低级键盘 / 鼠标钩子线程偶发 `ObjectDisposedException` | 钩子线程启动慢时会晚于 `Dispose` 才 `Set` 就绪信号。`ManualResetEventSlim` 不释放（`InputMonitor`、`AudioCapture`） |
 | 读 GIF 像素颜色通道错位 | `BitmapDecoder.GetPixelDataAsync()` 不指定格式时 GIF 返回 RGBA。读像素时显式要 `BitmapPixelFormat.Bgra8`（MediaChecks） |
+
+### 离线 OCR（lw.PPOCR.C）
+
+| 现象 | 原因与做法 |
+| :--- | :--- |
+| 建完引擎后一调用就 `0xC0000005` 访问冲突 | 缓冲容量没问引擎：`lw_ocr_info_init` **只填 `struct_size`**，`max_line_capacity` / `max_text_capacity` 必须再调 `lw_ocr_get_info` 取；拿 0 当容量去分配，引擎会直接越界写。现在 `TryCreate` 里取不到有效容量就判失败，不硬跑 |
+| 同上，另一种踩法 | `lw_ocr_info_init` 的签名只有 `lw_ocr_info*` 一个参数。C# 委托多写一个 `nint ocr` 会让后续参数整体错位，同样表现为访问冲突。核对签名以发布包里的 `examples/csharp-common/NativeOcr.cs` 为准 |
+| 程序目录里塞了一百多个 `api-ms-win-*.dll` 和 `ucrtbase.dll` | 上游 zip 的 `bin` 目录是整套 MSVC 运行库，这些是系统组件，拷进程序目录会和系统那份冲突。只按白名单拷 `lw_ppocr_c.dll` + `msvcp140*` / `vcruntime140*` / `concrt140` |
+| GitHub 直连下载断流 | 依次试 `gh-proxy.com` / `ghfast.top` / `ghproxy.net` 前缀，最后才回落原始地址；下载完校验 zip 头（`PK\x03\x04`）与尾部 `PK\x05\x06`，1 MB 以下的当作错误页丢弃 |
+| 下载很慢，卡在个位数百分比 | 镜像之间速度能差四五倍（实测同一时刻 gh-proxy 0.20 MB/s、ghproxy.net 0.05 MB/s、GitHub 直连 0.04 MB/s），固定顺序「能通就用到底」会一直卡在最慢的那个。现在先让每个候选各下最多 512 KB / 2 秒做测速，按实测速度排序再下；按钮上同时显示百分比与 MB/s，便于判断是真慢还是卡死。并行多连接实测反而更差（0.09 vs 0.20 MB/s），不要加 |
+| 下载速度只有几十 KB/s，但浏览器/命令行很快 | .NET 的 `HttpClient` **默认不读 Windows 系统代理**（IE 设置里 ProxyEnable=1 也照样直连）。现在显式解析：先环境变量 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY`，没有再用 `WebRequest.GetSystemWebProxy()`，两者都没有才直连。实测同一时刻走代理 168 KB/s、直连 46 KB/s |
+| 识别出 9 行，结果对话框只显示第一行 | `TextBox` 的 `AcceptsReturn` 与 `Text` **赋值顺序敏感**：先赋带换行的 `Text`、后开 `AcceptsReturn`，第一个换行之后的内容会被丢掉（[microsoft-ui-xaml#10956](https://github.com/microsoft/microsoft-ui-xaml/issues/10956)）。对象初始化器里必须把 `AcceptsReturn` 写在 `Text` 前面。`UtilitiesWindow` 的待办详情输入框有同样的写法，一并改了 |
+| 识别结果"能认出来但错得很多"（`A.bout`、`推理里运行时`、`Tinw/Small`） | 上游是 `lw_ocr_run_bgr_u8`，只吃 **3 通道 BGR**；直接送 4 通道 BGRA 不报错、但引擎按 3 字节步进读像素，整幅图错位。同一张图（395×305）实测相似度 73.8% → 转成 BGR 后 **97.9%（轻量档，62 ms）**。`PpOcrEngine.Recognize` 现在统一在内部把 BGRA 转 BGR（`stride = width * 3`），调用方仍传 BGRA。另测 2× 放大只得 98.5%，却把耗时从 62 ms 拉到 78 ms、内存翻倍，暂不默认开启 |
 
 ### 工程约定
 

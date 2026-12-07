@@ -1503,6 +1503,8 @@ public sealed partial class SettingsWindow : Window
             Row(L("启动时恢复贴图", "Restore Pins on Launch"), L("重新打开 PastePlus 时自动恢复上次未关闭的贴图（点击穿透始终默认关闭）。", "Automatically restore previously open pins on relaunch (click-through always resets to off)."),
                 Toggle(current.RestorePinsOnLaunch, value => _settings.Update(settings => settings with { RestorePinsOnLaunch = value })))));
 
+        page.Children.Add(BuildOcrGroup());
+
         BuildQuickPresets(page);
 
         page.Children.Add(Footnote(L(

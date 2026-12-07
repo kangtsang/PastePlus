@@ -153,6 +153,13 @@ public sealed record AppSettings
     public string TranslationModel { get; init; } = "gpt-4.1-mini";
     public HotKey OcrHotKey { get; init; } = new(0x4F, HotKey.ModControl | HotKey.ModAlt);
     /// <summary>
+    /// 文字识别用哪个引擎。默认系统自带；选离线 PP-OCRv6 但运行时/模型没下载时，
+    /// 识别会静默落回系统 OCR，而不是把「未安装」当成识别结果抛出来。
+    /// </summary>
+    public OcrEngineKind OcrEnginePreference { get; init; } = OcrEngineKind.System;
+    /// <summary>离线模型档位（标准 / 高精度）。两档是各自独立的下载，切换不会自动下载。</summary>
+    public OcrModelVariant OcrModelVariant { get; init; } = OcrModelVariant.Small;
+    /// <summary>
     /// 快速粘贴：按一次呼出历史并选中最新一条，连按切换到下一条，全部松开后立即粘贴。
     /// </summary>
     public HotKey QuickPasteHotKey { get; init; } = HotKey.QuickPasteDefault;

@@ -148,6 +148,7 @@ public sealed partial class App : Application, IXamlMetadataProvider
         _store = HistoryStore.Open(paths.Database, images);
         _settings = new SettingsService(_store);
         _settings.ReconcileGuidanceOnLaunch(AppInfo.Version);
+        OcrService.Initialize(_settings, paths);
         _lastHistoryTab = _settings.Current.LastHistoryTab;
         _lastHistoryTabSave = new Debouncer(_dispatcher, LastHistoryTabSaveDelay, () =>
         {
@@ -463,6 +464,11 @@ public sealed partial class App : Application, IXamlMetadataProvider
     {
         if (_shuttingDown) return;
         var previous = _appliedSettings;
+        // 换了引擎或档位就丢掉已建的离线识别引擎，下次识别重新加载对应模型。
+        if (previous is null || settings.OcrEnginePreference != previous.OcrEnginePreference || settings.OcrModelVariant != previous.OcrModelVariant)
+        {
+            OcrService.Reset();
+        }
         var languageChanged = previous is null || settings.Language != previous.Language;
         if (languageChanged)
         {
