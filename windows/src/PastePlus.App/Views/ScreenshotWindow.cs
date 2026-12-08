@@ -1724,9 +1724,10 @@ internal sealed partial class ScreenshotWindow
                 visual.Opacity = 1;
             }
             var basePng = await _frame.PngAsync(_region);
+            // 标注叠到底图上；不要直接渲染「底图 + 标注」的场景元素，整屏冻结画面会让 RenderTargetBitmap 按内容范围缩放（见 ImageRendering.CompositeAsync）。
             var png = _document.Annotations.Count == 0
                 ? basePng
-                : await ImageRendering.PngAsync(_scene, _region.Width, _region.Height);
+                : await ImageRendering.CompositeAsync(basePng, _annotations, _region.Width, _region.Height);
             if (_closing) return;
             if (!_imageMode && _settings.Current.ScreenshotMemory && _frame.Pixels.Length > 0)
             {
