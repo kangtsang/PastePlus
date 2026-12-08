@@ -160,6 +160,11 @@ public sealed record AppSettings
     /// <summary>离线模型档位（标准 / 高精度）。两档是各自独立的下载，切换不会自动下载。</summary>
     public OcrModelVariant OcrModelVariant { get; init; } = OcrModelVariant.Small;
     /// <summary>
+    /// 离线识别引擎的空闲释放窗口（秒）：最后一次识别后保留这么久，然后释放引擎内存。
+    /// 0 表示一直保留（识别最跟手，但标准档要常驻 300 MB 以上）。
+    /// </summary>
+    public int OcrIdleReleaseSeconds { get; init; } = OcrEngineRelease.DefaultSeconds;
+    /// <summary>
     /// 快速粘贴：按一次呼出历史并选中最新一条，连按切换到下一条，全部松开后立即粘贴。
     /// </summary>
     public HotKey QuickPasteHotKey { get; init; } = HotKey.QuickPasteDefault;

@@ -1,6 +1,7 @@
 using System.Runtime;
 using Microsoft.UI.Dispatching;
 using PastePlus.Core.Diagnostics;
+using PastePlus.Native.Processes;
 
 namespace PastePlus.App.Services;
 
@@ -48,6 +49,8 @@ internal static class MemoryTrim
             GC.WaitForPendingFinalizers();
             // 终结器放掉的原生位图（WinRT 包装对象）要再收一次。
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+            // 托管堆还回去了，任务管理器里的“内存”是专用工作集：不裁剪的话这些页还挂在进程上。
+            WorkingSet.Trim();
             var live = LiveObjects.Describe();
             Log.Info($"释放内存：托管堆 {before / 1048576.0:F1} MB → {GC.GetTotalMemory(false) / 1048576.0:F1} MB" + (live.Length > 0 ? $"；仍在内存中的窗口：{live}" : ""));
         }

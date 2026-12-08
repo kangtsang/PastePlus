@@ -10,7 +10,8 @@ namespace PastePlus.Native.Ocr;
 /// 运行时 DLL 和模型都是用户按需下载到数据目录的，所以用 <see cref="NativeLibrary"/> 按绝对路径加载，
 /// 而不是 DllImport 常量名：没装的时候必须能干净地报错，而不是让进程起不来。
 /// 结构体布局逐字段对齐 lw_infer.h，两侧不一致会静默读出垃圾字节，改这个文件前先对一遍头文件。
-/// 引擎按「create 一次、常驻复用」使用（上游文档要求），识别调用串行化；释放时才真正归还内存。
+/// 引擎创建一次可以连续识别多次，识别调用已串行化；创建（实测 60–200 ms）与释放各付一次代价，
+/// 只有 <see cref="Dispose"/> 才真正把模型和推理工作区还给系统。
 /// </remarks>
 public sealed unsafe class PpOcrEngine : IDisposable
 {

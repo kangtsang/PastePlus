@@ -64,6 +64,7 @@ public static class SettingsCodec
             ImageExportFormat = DecodeImageExportFormat(ReadString(root, "imageExportFormat")),
             OcrEnginePreference = DecodeOcrEngine(ReadString(root, "ocrEngine")),
             OcrModelVariant = DecodeOcrModelVariant(ReadString(root, "ocrModelVariant")),
+            OcrIdleReleaseSeconds = OcrEngineRelease.Normalize(ReadInt(root, "ocrIdleReleaseSeconds") ?? defaults.OcrIdleReleaseSeconds),
             CollageLayout = Math.Clamp(ReadInt(root, "windowsCollageLayout") ?? 7, 0, 9), CollageAspect = Math.Clamp(ReadInt(root, "windowsCollageAspect") ?? 0, 0, 4),
             CollageScale = Math.Clamp(ReadInt(root, "windowsCollageScale") ?? 1, 1, 3), CollageGap = Math.Clamp(ReadInt(root, "windowsCollageGap") ?? 0, 0, 120),
             CollageRadius = Math.Clamp(ReadInt(root, "windowsCollageRadius") ?? 0, 0, 200), CollagePadding = Math.Clamp(ReadInt(root, "windowsCollagePadding") ?? 0, 0, 120), CollageBackground = Math.Clamp(ReadInt(root, "windowsCollageBackground") ?? 0, 0, 2),
@@ -155,6 +156,7 @@ public static class SettingsCodec
         root["imageExportFormat"] = EncodeImageExportFormat(settings.ImageExportFormat);
         root["ocrEngine"] = EncodeOcrEngine(settings.OcrEnginePreference);
         root["ocrModelVariant"] = EncodeOcrModelVariant(settings.OcrModelVariant);
+        root["ocrIdleReleaseSeconds"] = settings.OcrIdleReleaseSeconds;
         root["windowsCollageLayout"] = settings.CollageLayout; root["windowsCollageAspect"] = settings.CollageAspect; root["windowsCollageScale"] = settings.CollageScale;
         root["windowsCollageGap"] = settings.CollageGap; root["windowsCollageRadius"] = settings.CollageRadius; root["windowsCollagePadding"] = settings.CollagePadding; root["windowsCollageBackground"] = settings.CollageBackground;
         root["windowsCollageBorder"] = settings.CollageBorder; root["windowsCollageCanvasRadius"] = settings.CollageCanvasRadius;

@@ -244,3 +244,7 @@ TreeScope
 AutomationElementMode
 UIA_PROPERTY_ID
 UIA_CONTROLTYPE_ID
+
+// 进程内存（离线识别引擎释放后把空闲页还给系统）
+GetCurrentProcess
+SetProcessWorkingSetSize

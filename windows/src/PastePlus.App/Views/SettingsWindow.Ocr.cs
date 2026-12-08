@@ -54,6 +54,10 @@ public sealed partial class SettingsWindow
                         RefreshOcrGroup();
                     })),
             BuildOcrPackRow(installer, current.OcrModelVariant),
+            Row(L("引擎释放", "Engine Release"),
+                L("离线识别引擎用完后在内存里再留多久；时间到就释放（标准档约 500 MB），下次识别重新加载。选「不释放」识别最跟手。",
+                  "How long the offline engine stays in memory after recognition; when the time is up the memory is released (about 500 MB for Small) and the next recognition reloads it. Choosing Never keeps it resident for the fastest repeat use."),
+                OcrReleaseChoice(current.OcrIdleReleaseSeconds)),
         };
 
         var effective = OcrService.EffectiveEngine;
@@ -76,6 +80,23 @@ public sealed partial class SettingsWindow
         if (index < 0) return;
         host.Children.RemoveAt(index);
         host.Children.Insert(index, BuildOcrGroup());
+    }
+
+    /// <summary>引擎空闲释放时间；不在预设里的旧值按默认档显示。</summary>
+    private Button OcrReleaseChoice(int seconds)
+    {
+        var options = OcrEngineRelease.Presets;
+        var index = Array.IndexOf(options, OcrEngineRelease.Normalize(seconds));
+        if (index < 0) index = Array.IndexOf(options, OcrEngineRelease.DefaultSeconds);
+        return Choice(
+            [L("10 秒", "10 s"), L("30 秒", "30 s"), L("1 分钟", "1 min"), L("5 分钟", "5 min"), L("不释放", "Never")],
+            index,
+            selected =>
+            {
+                _settings.Update(settings => settings with { OcrIdleReleaseSeconds = options[selected] });
+                // 已经建好的引擎按新策略立刻归位：改成「不释放」后就不该再被计时器收走。
+                OcrService.Reset();
+            });
     }
 
     private FrameworkElement BuildOcrPackRow(OcrPackInstaller installer, OcrModelVariant variant)

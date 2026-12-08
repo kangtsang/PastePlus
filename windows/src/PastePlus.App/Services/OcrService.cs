@@ -4,6 +4,7 @@ using PastePlus.Core.Settings;
 using PastePlus.Core.Storage;
 using PastePlus.Native.Capture;
 using PastePlus.Native.Ocr;
+using PastePlus.Native.Processes;
 
 namespace PastePlus.App.Services;
 
@@ -15,6 +16,9 @@ namespace PastePlus.App.Services;
 /// 这样「偏好离线但没下载」会直接走系统识别，而不是先失败一次再回落，用户看不到多余的错误。
 /// 只有引擎自己起不来（文件损坏、初始化失败、推理报错）才回落系统 OCR；
 /// 跑通但没认出字属于正常结论，不回落——否则同一张图的结果会时好时坏。
+/// 离线引擎只在识别后留一段时间（设置项 <c>OcrIdleReleaseSeconds</c>，默认 30 秒，0 表示不释放），随后释放：
+/// 标准档模型常驻要 300 MB 以上，一次整屏识别还会再占 170 MB 工作内存，
+/// 而重新建引擎实测只要 60–200 ms，不值得为这点延迟一直背着几百 MB。
 /// </remarks>
 public static class OcrService
 {
@@ -23,6 +27,7 @@ public static class OcrService
     private static AppPaths? _paths;
     private static PpOcrEngine? _engine;
     private static string? _engineKey;
+    private static Timer? _idle;
 
     public static void Initialize(SettingsService settings, AppPaths paths)
     {
@@ -104,33 +109,68 @@ public static class OcrService
 
     private static string RecognizeOffline(byte[] png, OcrModelVariant variant)
     {
-        var engine = EnsureEngine(variant);
-        var decoded = PixelImages.DecodeAsync(png).GetAwaiter().GetResult();
-        if (decoded.Width <= 0 || decoded.Height <= 0) return "";
-        return engine.Recognize(decoded.Pixels, decoded.Width, decoded.Height, decoded.Width * 4);
+        // 整个识别都在锁里：空闲计时器要释放引擎，必须等这次识别结束，不能在用着的时候 Dispose。
+        lock (Gate)
+        {
+            var engine = EnsureEngine(variant);
+            try
+            {
+                var decoded = PixelImages.DecodeAsync(png).GetAwaiter().GetResult();
+                if (decoded.Width <= 0 || decoded.Height <= 0) return "";
+                return engine.Recognize(decoded.Pixels, decoded.Width, decoded.Height, decoded.Width * 4);
+            }
+            finally
+            {
+                ScheduleIdleRelease();
+            }
+        }
     }
 
     private static PpOcrEngine EnsureEngine(OcrModelVariant variant)
     {
         var paths = _paths ?? throw new InvalidOperationException("文字识别服务尚未初始化。");
         var key = $"{OcrPackLayout.FolderName(variant)}@{OcrPackLayout.ReleaseVersion}";
+        if (_engine is not null && _engineKey == key) return _engine;
+        DisposeEngine();
+        _engine = PpOcrEngine.TryCreate(
+            OcrPackLayout.RuntimeDirectory(paths.Root),
+            OcrPackLayout.ModelDirectory(paths.Root, variant),
+            out var error) ?? throw new InvalidOperationException(error ?? "离线识别引擎初始化失败。");
+        _engineKey = key;
+        return _engine;
+    }
+
+    /// <summary>按设置安排一次空闲释放；这期间再识别会把计时重新往后推。设为 0 表示不释放。</summary>
+    private static void ScheduleIdleRelease()
+    {
+        _idle ??= new Timer(_ => ReleaseIdleEngine());
+        var seconds = OcrEngineRelease.Normalize(_settings?.Current.OcrIdleReleaseSeconds);
+        if (seconds <= 0)
+        {
+            _idle.Change(Timeout.Infinite, Timeout.Infinite);
+            return;
+        }
+        _idle.Change(TimeSpan.FromSeconds(seconds), Timeout.InfiniteTimeSpan);
+    }
+
+    private static void ReleaseIdleEngine()
+    {
         lock (Gate)
         {
-            if (_engine is not null && _engineKey == key) return _engine;
+            if (_engine is null) return;
             DisposeEngine();
-            _engine = PpOcrEngine.TryCreate(
-                OcrPackLayout.RuntimeDirectory(paths.Root),
-                OcrPackLayout.ModelDirectory(paths.Root, variant),
-                out var error) ?? throw new InvalidOperationException(error ?? "离线识别引擎初始化失败。");
-            _engineKey = key;
-            return _engine;
+            Log.Info("离线识别引擎闲置，已释放内存");
         }
     }
 
     private static void DisposeEngine()
     {
-        _engine?.Dispose();
+        _idle?.Change(Timeout.Infinite, Timeout.Infinite);
+        if (_engine is null) return;
+        _engine.Dispose();
         _engine = null;
         _engineKey = null;
+        // 私有提交量已经降下来了，但工作集里的页要主动裁剪才还回系统。
+        WorkingSet.Trim();
     }
 }

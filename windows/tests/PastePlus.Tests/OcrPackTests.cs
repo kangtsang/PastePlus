@@ -72,6 +72,26 @@ public sealed class OcrPackTests
     }
 
     [Fact]
+    public void IdleReleaseWindowDefaultsToThirtySeconds()
+    {
+        Assert.Equal(OcrEngineRelease.DefaultSeconds, new AppSettings().OcrIdleReleaseSeconds);
+        Assert.Equal(0, SettingsCodec.Decode(SettingsCodec.Parse(Encoding.UTF8.GetBytes("""{"ocrIdleReleaseSeconds": 0}"""))).OcrIdleReleaseSeconds);
+        Assert.Equal(300, SettingsCodec.Decode(SettingsCodec.Parse(Encoding.UTF8.GetBytes("""{"ocrIdleReleaseSeconds": 300}"""))).OcrIdleReleaseSeconds);
+    }
+
+    [Fact]
+    public void IdleReleaseWindowRoundTripsAndRejectsOutOfRange()
+    {
+        var settings = new AppSettings { OcrIdleReleaseSeconds = 60 };
+        var root = SettingsCodec.Parse(SettingsCodec.Encode(settings, new JsonObject()));
+        Assert.Equal(60, root["ocrIdleReleaseSeconds"]!.GetValue<int>());
+        Assert.Equal(60, SettingsCodec.Decode(root).OcrIdleReleaseSeconds);
+        // 0 合法（不释放）；负数与超过一小时都视为脏值，回落默认 30 秒。
+        Assert.Equal(OcrEngineRelease.DefaultSeconds, SettingsCodec.Decode(SettingsCodec.Parse(Encoding.UTF8.GetBytes("""{"ocrIdleReleaseSeconds": -5}"""))).OcrIdleReleaseSeconds);
+        Assert.Equal(OcrEngineRelease.DefaultSeconds, SettingsCodec.Decode(SettingsCodec.Parse(Encoding.UTF8.GetBytes("""{"ocrIdleReleaseSeconds": 99999}"""))).OcrIdleReleaseSeconds);
+    }
+
+    [Fact]
     public void InstalledNeedsEveryFileAndTheMarker()
     {
         var root = TempDirectory();
