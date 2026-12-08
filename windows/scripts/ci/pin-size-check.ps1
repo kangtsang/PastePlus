@@ -55,7 +55,7 @@ try {
     [PinCheck]::Drag(150, 150, 850, 550); Start-Sleep -Seconds 2
     [PinCheck]::Chord($ctrl, 0x50); Start-Sleep -Seconds 2
     $toolbarPin = [PinCheck]::Pin()
-    Write-Host "截图钉图（选区 700x400，不含外边距，含 12epx 主题色阴影）：$toolbarPin"
+    Write-Host "截图钉图（选区 700x400，不含外边距，含 6epx 主题色阴影）：$toolbarPin"
     [PinCheck]::Chord($esc); Start-Sleep -Seconds 1
 
     # 2. 同样的选区先复制进历史（含默认 24epx 外边距），再从历史面板钉图（Ctrl+P 是面板内钉图快捷键）。
@@ -65,7 +65,7 @@ try {
     Start-Process $Exe; Start-Sleep -Seconds 3
     [PinCheck]::Chord($ctrl, 0x50); Start-Sleep -Seconds 2
     $historyPin = [PinCheck]::Pin()
-    Write-Host "历史面板钉图（同一张截图，含 24epx 外边距 + 12epx 阴影）：$historyPin"
+    Write-Host "历史面板钉图（同一张截图，含 24epx 外边距 + 6epx 阴影）：$historyPin"
     [PinCheck]::Chord($esc); Start-Sleep -Seconds 1
 
     if ($null -eq $toolbarPin) { throw '截图后没有出现钉图窗口' }
@@ -76,7 +76,7 @@ try {
     if ($historyPin -notmatch '^(\d+)x(\d+)\s+dpi\s+(\d+)$') { throw "无法解析历史钉图尺寸：$historyPin" }
     $historyWidth = [int]$Matches[1]
     $scale = $dpi / 96.0
-    $shadowPad = [int][Math]::Ceiling(12 * $scale)
+    $shadowPad = [int][Math]::Ceiling(6 * $scale)
     $expectedToolbarMin = 700 + 2 * $shadowPad - 2
     $expectedToolbarMax = 700 + 2 * $shadowPad + 2
     if ($toolbarWidth -lt $expectedToolbarMin -or $toolbarWidth -gt $expectedToolbarMax) {
@@ -88,7 +88,7 @@ try {
     if ($delta -lt $expectedDeltaMin -or $delta -gt $expectedDeltaMax) {
         throw "历史面板钉图与截图钉图宽差不在预期范围 [$expectedDeltaMin, $expectedDeltaMax] 内：截图 $toolbarPin，历史 $historyPin"
     }
-    Write-Host "截图钉图无外边距且含 12epx 主题色阴影（$toolbarPin），历史面板钉图按 100% 显示（$historyPin）"
+    Write-Host "截图钉图无外边距且含 6epx 主题色阴影（$toolbarPin），历史面板钉图按 100% 显示（$historyPin）"
 }
 finally {
     $app.Refresh()

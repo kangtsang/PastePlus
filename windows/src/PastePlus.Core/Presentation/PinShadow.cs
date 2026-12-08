@@ -19,17 +19,19 @@ public readonly record struct PinShadowSlices(
     PinShadowTile BottomRight);
 
 /// <summary>
-/// 纯 Core、AOT 安全的钉图主题色高斯阴影 8 切片生成器（对齐 macOS ScreenshotPinBoard.swift）。
+/// 纯 Core、AOT 安全的钉图主题色高斯阴影 8 切片生成器（形状与做法对齐 macOS ScreenshotPinBoard.swift）。
 /// 中心区域（图片内部）严格为 A=0，避免透明圆角或透明 PNG 背后透出黑底或色块。
+/// 阴影留白与高斯半径按维护者要求收窄到 2026-12 之前的一半（mac 仍是旧值），
+/// 两者一起缩放保持衰减形状不变，只是整体带宽减半。
 /// </summary>
 public static class PinShadow
 {
-    public const int ShadowPad = 12;
+    public const int ShadowPad = 6;
     public const double DefaultCornerRadiusDip = 4.0;
-    public const double NormalRadiusDip = 5.0;
+    public const double NormalRadiusDip = 2.5;
     public const double NormalOpacity = 0.40;
     public const double NormalOffsetYDip = 1.0;
-    public const double ElevatedRadiusDip = 7.0;
+    public const double ElevatedRadiusDip = 3.5;
     public const double ElevatedOpacity = 0.55;
     public const double ElevatedOffsetYDip = 1.5;
 
